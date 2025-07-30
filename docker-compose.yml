@@ -1,0 +1,176 @@
+networks:
+  starrocks-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/16
+
+services:
+  fe1:
+    build:
+      context: .
+      dockerfile: fe/Dockerfile
+    container_name: starrocks-fe1
+    hostname: fe1
+    environment:
+      - FE_ROLE=MASTER
+    ports:
+      - "8030:8030"
+      - "9020:9020"
+      - "9030:9030"
+      - "9010:9010"
+    volumes:
+      - fe1-meta:/opt/starrocks/fe/meta
+      - fe1-log:/opt/starrocks/fe/log
+      - ./config/fe.conf:/opt/starrocks/fe/conf/fe.conf
+    networks:
+      starrocks-net:
+        ipv4_address: 172.30.0.10
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  fe2:
+    build:
+      context: .
+      dockerfile: fe/Dockerfile
+    container_name: starrocks-fe2
+    hostname: fe2
+    environment:
+      - FE_ROLE=FOLLOWER
+      - FE_MASTER_HOST=fe1
+    ports:
+      - "8031:8030"
+      - "9021:9020"
+      - "9031:9030"
+      - "9011:9010"
+    volumes:
+      - fe2-meta:/opt/starrocks/fe/meta
+      - fe2-log:/opt/starrocks/fe/log
+      - ./config/fe.conf:/opt/starrocks/fe/conf/fe.conf
+    networks:
+      starrocks-net:
+        ipv4_address: 172.30.0.11
+    depends_on:
+      fe1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  fe3:
+    build:
+      context: .
+      dockerfile: fe/Dockerfile
+    container_name: starrocks-fe3
+    hostname: fe3
+    environment:
+      - FE_ROLE=FOLLOWER
+      - FE_MASTER_HOST=fe1
+    ports:
+      - "8032:8030"
+      - "9022:9020"
+      - "9032:9030"
+      - "9012:9010"
+    volumes:
+      - fe3-meta:/opt/starrocks/fe/meta
+      - fe3-log:/opt/starrocks/fe/log
+      - ./config/fe.conf:/opt/starrocks/fe/conf/fe.conf
+    networks:
+      starrocks-net:
+        ipv4_address: 172.30.0.12
+    depends_on:
+      fe1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  be1:
+    build:
+      context: .
+      dockerfile: be/Dockerfile
+    container_name: starrocks-be1
+    hostname: be1
+    ports:
+      - "9060:9060"
+      - "8040:8040"
+      - "9050:9050"
+      - "8060:8060"
+    volumes:
+      - be1-storage:/opt/starrocks/be/storage
+      - be1-log:/opt/starrocks/be/log
+      - ./config/be.conf:/opt/starrocks/be/conf/be.conf
+    networks:
+      starrocks-net:
+        ipv4_address: 172.30.0.20
+    depends_on:
+      - fe1
+      - fe2
+      - fe3
+
+  be2:
+    build:
+      context: .
+      dockerfile: be/Dockerfile
+    container_name: starrocks-be2
+    hostname: be2
+    ports:
+      - "9061:9060"
+      - "8041:8040"
+      - "9051:9050"
+      - "8061:8060"
+    volumes:
+      - be2-storage:/opt/starrocks/be/storage
+      - be2-log:/opt/starrocks/be/log
+      - ./config/be.conf:/opt/starrocks/be/conf/be.conf
+    networks:
+      starrocks-net:
+        ipv4_address: 172.30.0.21
+    depends_on:
+      - fe1
+      - fe2
+      - fe3
+
+  be3:
+    build:
+      context: .
+      dockerfile: be/Dockerfile
+    container_name: starrocks-be3
+    hostname: be3
+    ports:
+      - "9062:9060"
+      - "8042:8040"
+      - "9052:9050"
+      - "8062:8060"
+    volumes:
+      - be3-storage:/opt/starrocks/be/storage
+      - be3-log:/opt/starrocks/be/log
+      - ./config/be.conf:/opt/starrocks/be/conf/be.conf
+    networks:
+      starrocks-net:
+        ipv4_address: 172.30.0.22
+    depends_on:
+      - fe1
+      - fe2
+      - fe3
+
+volumes:
+  fe1-meta:
+  fe1-log:
+  fe2-meta:
+  fe2-log:
+  fe3-meta:
+  fe3-log:
+  be1-storage:
+  be1-log:
+  be2-storage:
+  be2-log:
+  be3-storage:
+  be3-log:
