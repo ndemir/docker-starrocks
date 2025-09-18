@@ -10,10 +10,10 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /opt
 
-RUN wget https://releases.starrocks.io/starrocks/StarRocks-3.4.5-ubuntu-amd64.tar.gz && \
-    tar -xzf StarRocks-3.4.5-ubuntu-amd64.tar.gz && \
-    mv StarRocks-3.4.5-ubuntu-amd64 starrocks && \
-    rm StarRocks-3.4.5-ubuntu-amd64.tar.gz
+RUN wget https://releases.starrocks.io/starrocks/StarRocks-3.5.5-ubuntu-amd64.tar.gz && \
+    tar -xzf StarRocks-3.5.5-ubuntu-amd64.tar.gz && \
+    mv StarRocks-3.5.5-ubuntu-amd64 starrocks && \
+    rm StarRocks-3.5.5-ubuntu-amd64.tar.gz
 
 WORKDIR /opt/starrocks
 
