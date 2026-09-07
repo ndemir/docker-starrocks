@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 # Wait for FE to be ready
 echo "Waiting for FE nodes to be ready..."

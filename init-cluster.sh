@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 echo "Waiting for FE nodes to start..."
 sleep 30

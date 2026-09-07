@@ -1,8 +1,11 @@
 FROM ubuntu:24.04
 
+ARG STARROCKS_VERSION=4.1.0
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 RUN apt-get update && apt-get install -y \
+    ca-certificates \
     curl \
-    wget \
     netcat-openbsd \
     mysql-client \
     openjdk-17-jdk-headless \
@@ -10,10 +13,12 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /opt
 
-RUN wget https://releases.starrocks.io/starrocks/StarRocks-3.5.5-ubuntu-amd64.tar.gz && \
-    tar -xzf StarRocks-3.5.5-ubuntu-amd64.tar.gz && \
-    mv StarRocks-3.5.5-ubuntu-amd64 starrocks && \
-    rm StarRocks-3.5.5-ubuntu-amd64.tar.gz
+# Extract only the frontend; streaming avoids storing the multi-GB archive.
+RUN mkdir -p /opt/starrocks && \
+    curl --fail --silent --show-error --location \
+      "https://releases.starrocks.io/starrocks/StarRocks-${STARROCKS_VERSION}-ubuntu-amd64.tar.gz" | \
+    tar -xz --strip-components=1 -C /opt/starrocks \
+      "StarRocks-${STARROCKS_VERSION}-ubuntu-amd64/fe"
 
 WORKDIR /opt/starrocks
 

@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 # Wait for network to be ready
 sleep 5
@@ -10,25 +11,19 @@ export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 mkdir -p /opt/starrocks/fe/log
 
 # Check if this is the first FE or a follower
-if [ "$FE_ROLE" = "FOLLOWER" ]; then
+if [ "${FE_ROLE:-MASTER}" = "FOLLOWER" ]; then
+    : "${FE_MASTER_HOST:?FE_MASTER_HOST is required for followers}"
     # Wait for master FE to be ready
     echo "Waiting for master FE at $FE_MASTER_HOST to be ready..."
-    while ! nc -z $FE_MASTER_HOST 9010; do
+    while ! nc -z "$FE_MASTER_HOST" 9010; do
         sleep 2
     done
     sleep 10
     
     # Join the cluster as follower
-    /opt/starrocks/fe/bin/start_fe.sh --helper $FE_MASTER_HOST:9010 --daemon
+    exec /opt/starrocks/fe/bin/start_fe.sh --helper "$FE_MASTER_HOST:9010"
 else
     # Start as master
     echo "Starting as master FE..."
-    /opt/starrocks/fe/bin/start_fe.sh --daemon
+    exec /opt/starrocks/fe/bin/start_fe.sh
 fi
-
-# Keep container running
-# Wait for log file to be created
-while [ ! -f /opt/starrocks/fe/log/fe.log ]; do
-    sleep 1
-done
-tail -f /opt/starrocks/fe/log/fe.log
