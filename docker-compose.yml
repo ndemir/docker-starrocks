@@ -1,5 +1,31 @@
-# Keep 4.1 data separate from the older branches' default Compose volumes.
-name: starrocks-4-1-0
+name: starrocks
+
+x-fe: &fe
+  image: starrocks/fe-ubuntu:${STARROCKS_VERSION:?Set STARROCKS_VERSION in .env or export it}
+  command: ["/bin/bash", "/opt/cluster/start-fe.sh"]
+  environment: &fe-env
+    FE_HEAP_SIZE: ${FE_HEAP_SIZE:-4g}
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
+    interval: 10s
+    timeout: 5s
+    retries: 18
+    start_period: 30s
+
+x-be: &be
+  image: starrocks/be-ubuntu:${STARROCKS_VERSION:?Set STARROCKS_VERSION in .env or export it}
+  command: ["/bin/bash", "/opt/cluster/start-be.sh"]
+  environment:
+    BE_MEM_LIMIT: ${BE_MEM_LIMIT:-80%}
+  depends_on:
+    fe1:
+      condition: service_started
+  healthcheck:
+    test: ["CMD", "nc", "-z", "-w", "2", "localhost", "9050"]
+    interval: 10s
+    timeout: 5s
+    retries: 18
+    start_period: 30s
 
 networks:
   starrocks-net:
@@ -10,14 +36,11 @@ networks:
 
 services:
   fe1:
-    platform: linux/amd64
-    build:
-      context: .
-      dockerfile: fe/Dockerfile
-    container_name: starrocks-fe1
+    <<: *fe
     hostname: fe1
     environment:
-      - FE_ROLE=MASTER
+      <<: *fe-env
+      FE_ROLE: MASTER
     ports:
       - "8030:8030"
       - "9020:9020"
@@ -26,26 +49,24 @@ services:
     volumes:
       - fe1-meta:/opt/starrocks/fe/meta
       - fe1-log:/opt/starrocks/fe/log
-      - ./config/fe.conf:/opt/starrocks/fe/conf/fe.conf
+      - ./config/fe.conf:/etc/starrocks/fe.conf:ro
+      - ./fe/start-fe.sh:/opt/cluster/start-fe.sh:ro
+      - ./scripts:/opt/cluster/scripts:ro
     networks:
       starrocks-net:
         ipv4_address: 172.30.0.10
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
 
   fe2:
-    platform: linux/amd64
-    build:
-      context: .
-      dockerfile: fe/Dockerfile
-    container_name: starrocks-fe2
+    <<: *fe
     hostname: fe2
     environment:
-      - FE_ROLE=FOLLOWER
-      - FE_MASTER_HOST=fe1
+      <<: *fe-env
+      FE_ROLE: FOLLOWER
+      FE_MASTER_HOST: fe1
+    depends_on:
+      fe1:
+        # Existing FE metadata needs a quorum before the leader is healthy.
+        condition: service_started
     ports:
       - "8031:8030"
       - "9021:9020"
@@ -54,29 +75,24 @@ services:
     volumes:
       - fe2-meta:/opt/starrocks/fe/meta
       - fe2-log:/opt/starrocks/fe/log
-      - ./config/fe.conf:/opt/starrocks/fe/conf/fe.conf
+      - ./config/fe.conf:/etc/starrocks/fe.conf:ro
+      - ./fe/start-fe.sh:/opt/cluster/start-fe.sh:ro
+      - ./scripts:/opt/cluster/scripts:ro
     networks:
       starrocks-net:
         ipv4_address: 172.30.0.11
-    depends_on:
-      fe1:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
 
   fe3:
-    platform: linux/amd64
-    build:
-      context: .
-      dockerfile: fe/Dockerfile
-    container_name: starrocks-fe3
+    <<: *fe
     hostname: fe3
     environment:
-      - FE_ROLE=FOLLOWER
-      - FE_MASTER_HOST=fe1
+      <<: *fe-env
+      FE_ROLE: FOLLOWER
+      FE_MASTER_HOST: fe1
+    depends_on:
+      fe1:
+        # Existing FE metadata needs a quorum before the leader is healthy.
+        condition: service_started
     ports:
       - "8032:8030"
       - "9022:9020"
@@ -85,25 +101,15 @@ services:
     volumes:
       - fe3-meta:/opt/starrocks/fe/meta
       - fe3-log:/opt/starrocks/fe/log
-      - ./config/fe.conf:/opt/starrocks/fe/conf/fe.conf
+      - ./config/fe.conf:/etc/starrocks/fe.conf:ro
+      - ./fe/start-fe.sh:/opt/cluster/start-fe.sh:ro
+      - ./scripts:/opt/cluster/scripts:ro
     networks:
       starrocks-net:
         ipv4_address: 172.30.0.12
-    depends_on:
-      fe1:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
 
   be1:
-    platform: linux/amd64
-    build:
-      context: .
-      dockerfile: be/Dockerfile
-    container_name: starrocks-be1
+    <<: *be
     hostname: be1
     ports:
       - "9060:9060"
@@ -113,21 +119,15 @@ services:
     volumes:
       - be1-storage:/opt/starrocks/be/storage
       - be1-log:/opt/starrocks/be/log
-      - ./config/be.conf:/opt/starrocks/be/conf/be.conf
+      - ./config/be.conf:/etc/starrocks/be.conf:ro
+      - ./be/start-be.sh:/opt/cluster/start-be.sh:ro
+      - ./scripts:/opt/cluster/scripts:ro
     networks:
       starrocks-net:
         ipv4_address: 172.30.0.20
-    depends_on:
-      - fe1
-      - fe2
-      - fe3
 
   be2:
-    platform: linux/amd64
-    build:
-      context: .
-      dockerfile: be/Dockerfile
-    container_name: starrocks-be2
+    <<: *be
     hostname: be2
     ports:
       - "9061:9060"
@@ -137,21 +137,15 @@ services:
     volumes:
       - be2-storage:/opt/starrocks/be/storage
       - be2-log:/opt/starrocks/be/log
-      - ./config/be.conf:/opt/starrocks/be/conf/be.conf
+      - ./config/be.conf:/etc/starrocks/be.conf:ro
+      - ./be/start-be.sh:/opt/cluster/start-be.sh:ro
+      - ./scripts:/opt/cluster/scripts:ro
     networks:
       starrocks-net:
         ipv4_address: 172.30.0.21
-    depends_on:
-      - fe1
-      - fe2
-      - fe3
 
   be3:
-    platform: linux/amd64
-    build:
-      context: .
-      dockerfile: be/Dockerfile
-    container_name: starrocks-be3
+    <<: *be
     hostname: be3
     ports:
       - "9062:9060"
@@ -161,25 +155,36 @@ services:
     volumes:
       - be3-storage:/opt/starrocks/be/storage
       - be3-log:/opt/starrocks/be/log
-      - ./config/be.conf:/opt/starrocks/be/conf/be.conf
+      - ./config/be.conf:/etc/starrocks/be.conf:ro
+      - ./be/start-be.sh:/opt/cluster/start-be.sh:ro
+      - ./scripts:/opt/cluster/scripts:ro
     networks:
       starrocks-net:
         ipv4_address: 172.30.0.22
-    depends_on:
-      - fe1
-      - fe2
-      - fe3
 
 volumes:
+  # Image changes select separate data, even when the Compose project is reused.
   fe1-meta:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-fe1-meta"
   fe1-log:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-fe1-log"
   fe2-meta:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-fe2-meta"
   fe2-log:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-fe2-log"
   fe3-meta:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-fe3-meta"
   fe3-log:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-fe3-log"
   be1-storage:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-be1-storage"
   be1-log:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-be1-log"
   be2-storage:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-be2-storage"
   be2-log:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-be2-log"
   be3-storage:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-be3-storage"
   be3-log:
+    name: "${COMPOSE_PROJECT_NAME}-${STARROCKS_VERSION}-be3-log"

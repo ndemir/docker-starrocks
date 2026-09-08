@@ -1,15 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 
-# Wait for FE to be ready
-echo "Waiting for FE nodes to be ready..."
-sleep 20
+bash /opt/cluster/scripts/configure-node.sh be \
+    /opt/starrocks/be/conf/be.conf /etc/starrocks/be.conf
+mkdir -p /opt/starrocks/be/storage /opt/starrocks/be/log
 
-# Create log directory if it doesn't exist
-mkdir -p /opt/starrocks/be/log
-
-# Set JAVA_HOME 
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-
-# Start BE 
+# JAVA_HOME and the required native libraries come from the selected image.
 exec /opt/starrocks/be/bin/start_be.sh
